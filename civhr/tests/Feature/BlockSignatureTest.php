@@ -152,6 +152,68 @@ class BlockSignatureTest extends TestCase
      * printed name (602.5pt), the ink came out a speck. It now signs the way a
      * pen does: clear of the grid, running down into the top of the name.
      */
+    public function test_a_signature_can_be_resized_and_grows_up_from_the_line(): void
+    {
+        $applicant = $this->applicant();
+        $leave = $this->file($applicant);
+        $this->actingAs($applicant)->post(
+            route('leave.block-signature.store', [$leave, 'applicant']),
+            ['signature' => UploadedFile::fake()->image('sig.png')]
+        );
+
+        $path = parse_url(route('leave.block-signature', [$leave, 'applicant']), PHP_URL_PATH);
+        $box = function () use ($applicant, $leave, $path) {
+            $html = $this->actingAs($applicant)->get(route('leave.print', $leave))->assertOk()->getContent();
+            $img = substr($html, strpos($html, $path));
+            $img = substr($img, 0, strpos($img, '>') + 1);
+            foreach (['left', 'top', 'width', 'height'] as $k) {
+                preg_match('/[;\s]'.$k.':\s*([\d.]+)pt/', $img, $m);
+                $b[$k] = (float) $m[1];
+            }
+            $this->assertStringContainsString('class="sigimg"', $img);
+
+            return $b;
+        };
+
+        $before = $box();
+
+        $this->actingAs($applicant)
+            ->patchJson(route('leave.block-signature.size', [$leave, 'applicant']), ['scale' => 2])
+            ->assertOk()->assertJson(['scale' => 2]);
+        $this->assertEquals(2, $leave->fresh()->signature_sizes['applicant']);
+
+        $after = $box();
+
+        // Twice the size…
+        $this->assertEqualsWithDelta($before['width'] * 2, $after['width'], 0.05);
+        $this->assertEqualsWithDelta($before['height'] * 2, $after['height'], 0.05);
+        // …still sitting on the same line (bottom unchanged) and centred.
+        $this->assertEqualsWithDelta($before['top'] + $before['height'], $after['top'] + $after['height'], 0.05);
+        $this->assertEqualsWithDelta($before['left'] + $before['width'] / 2, $after['left'] + $after['width'] / 2, 0.05);
+    }
+
+    public function test_resizing_is_limited_to_your_own_blocks_and_a_sane_range(): void
+    {
+        $applicant = $this->applicant();
+        $leave = $this->file($applicant);
+
+        // 7.A is the admin's.
+        $this->actingAs($applicant)
+            ->patchJson(route('leave.block-signature.size', [$leave, 'certifier']), ['scale' => 1.5])
+            ->assertForbidden();
+
+        foreach ([0.1, 10, 'big'] as $bad) {
+            $this->actingAs($applicant)
+                ->patchJson(route('leave.block-signature.size', [$leave, 'applicant']), ['scale' => $bad])
+                ->assertUnprocessable();
+        }
+        $this->assertNull($leave->fresh()->signature_sizes);
+
+        $this->actingAs($this->admin())
+            ->patchJson(route('leave.block-signature.size', [$leave, 'certifier']), ['scale' => 1.5])
+            ->assertOk();
+    }
+
     public function test_the_7a_signature_sits_above_the_name_and_clears_the_grid(): void
     {
         $admin = $this->admin();

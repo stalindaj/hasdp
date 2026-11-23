@@ -200,6 +200,18 @@
     .sigup.rm { background: #6b7280; padding: 2.5pt 3.5pt; }
     .sigup.rm:hover { background: #4b5563; }
 
+    /* A signature you may sign can be dragged bigger or smaller by the blue
+       corner handle (screen only). The dashed box shows its extent. */
+    .sigimg { outline: 1px dashed transparent; }
+    .sigimg:hover, .sigimg.resizing { outline-color: rgba(37,99,235,.6); }
+    .sighandle {
+        position: absolute; z-index: 7; width: 9pt; height: 9pt;
+        border-radius: 2pt; background: #2563eb; border: 1.2pt solid #fff;
+        box-shadow: 0 1px 3px rgba(0,0,0,.4);
+        cursor: nesw-resize; touch-action: none;
+    }
+    .sighandle:hover { background: #1d4ed8; transform: scale(1.15); }
+
     @media print {
         html, body { background: #fff; }
 
@@ -213,7 +225,8 @@
             transform-origin: top left;
         }
         .toolbar { display: none !important; }
-        .sigup { display: none !important; }
+        .sigup, .sighandle { display: none !important; }
+        .sigimg { outline: none !important; }
         .sheet { margin: 0; page-break-after: always; }
         .sheet:last-child { page-break-after: auto; }
     }
@@ -501,6 +514,7 @@
             'name'   => strtoupper((string) $app->applicant_name),
             'branch' => '',
         ], $app->user, true, 'applicant'),
+        'sigSlot' => 'applicant',
         'left'    => $MID + 5,
         'width'   => 190,
         'top'     => 485,
@@ -579,6 +593,7 @@
 
     @include('leave._sigblock', [
         'sig'     => $sigOf($app->hr_officer_sig, $app->hrOfficer, $certified, 'certifier'),
+        'sigSlot' => 'certifier',
         'left'    => 120,
         'width'   => 204,
         'top'     => 602.5,
@@ -628,6 +643,7 @@
 
     @include('leave._sigblock', [
         'sig'     => $sigOf($app->recommender_sig, null, false, 'recommender'),   {{-- typed in by the admin, never linked to an account --}}
+        'sigSlot' => 'recommender',
         'left'    => $MID + 5,
         'width'   => 190,
         'top'     => 594,
@@ -682,6 +698,7 @@
     {{-- Approving official signs by pen. --}}
     @include('leave._sigblock', [
         'sig'     => $sigOf($app->approver_sig, $app->approver, $decided, 'approver'),
+        'sigSlot' => 'approver',
         'left'    => 216,
         'width'   => 199,
         'top'     => 686,
@@ -766,6 +783,87 @@
                     return r.text().then(function (body) { alert(explain(r, body)); });
                 }).catch(function () {
                     alert('Could not reach the server. Check your connection and try again.');
+                });
+            });
+
+            // ── Resize: drag the corner handle; double-click it to reset. ──
+            // The signature grows from the bottom-centre of its band, so the
+            // ink stays on the signature line and only spreads up and out.
+            const MIN = @json(\App\Http\Controllers\LeaveController::SIG_SCALE_MIN);
+            const MAX = @json(\App\Http\Controllers\LeaveController::SIG_SCALE_MAX);
+            const PX_PER_PT = 96 / 72;
+
+            function place(img, handle, s) {
+                const b = JSON.parse(img.dataset.box);
+                const w = b.width * s, h = b.height * s;
+                const left = b.left + (b.width - w) / 2, top = b.top + b.height - h;
+                img.style.left = left + 'pt';
+                img.style.top = top + 'pt';
+                img.style.width = w + 'pt';
+                img.style.height = h + 'pt';
+                handle.style.left = (left + w - 4.5) + 'pt';
+                handle.style.top = (top - 4.5) + 'pt';
+            }
+
+            function save(img, s, before, handle) {
+                fetch(base + '/' + img.dataset.slot + '/size', {
+                    method: 'PATCH',
+                    headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ scale: Math.round(s * 1000) / 1000 }),
+                }).then(function (r) {
+                    if (r.ok) { img.dataset.scale = s; return; }
+                    return r.text().then(function (body) {
+                        place(img, handle, before);
+                        alert(explain(r, body));
+                    });
+                }).catch(function () {
+                    place(img, handle, before);
+                    alert('Could not save the new size. Check your connection and try again.');
+                });
+            }
+
+            document.querySelectorAll('img.sigimg').forEach(function (img) {
+                const handle = document.createElement('div');
+                handle.className = 'sighandle';
+                handle.title = 'Drag to make the signature bigger or smaller · double-click to reset';
+                img.parentNode.appendChild(handle);
+                place(img, handle, parseFloat(img.dataset.scale) || 1);
+                img.addEventListener('error', function () { handle.remove(); });
+
+                let start = null;
+                handle.addEventListener('pointerdown', function (e) {
+                    e.preventDefault();
+                    handle.setPointerCapture(e.pointerId);
+                    const s0 = parseFloat(img.dataset.scale) || 1;
+                    start = { x: e.clientX, y: e.clientY, s0: s0, s: s0, box: JSON.parse(img.dataset.box) };
+                    img.classList.add('resizing');
+                });
+                handle.addEventListener('pointermove', function (e) {
+                    if (!start) return;
+                    const dx = (e.clientX - start.x) / PX_PER_PT;
+                    const dy = (e.clientY - start.y) / PX_PER_PT;
+                    // Right grows the half-width; up grows the height. Follow
+                    // whichever the pointer is mostly doing.
+                    const byW = (start.box.width * start.s0 / 2 + dx) / (start.box.width / 2);
+                    const byH = (start.box.height * start.s0 - dy) / start.box.height;
+                    let s = Math.abs(byW - start.s0) > Math.abs(byH - start.s0) ? byW : byH;
+                    s = Math.min(MAX, Math.max(MIN, s));
+                    start.s = s;
+                    place(img, handle, s);
+                });
+                function finish() {
+                    if (!start) return;
+                    img.classList.remove('resizing');
+                    const st = start; start = null;
+                    if (Math.abs(st.s - st.s0) > 0.005) save(img, st.s, st.s0, handle);
+                }
+                handle.addEventListener('pointerup', finish);
+                handle.addEventListener('pointercancel', finish);
+                handle.addEventListener('dblclick', function () {
+                    const before = parseFloat(img.dataset.scale) || 1;
+                    if (before === 1) return;
+                    place(img, handle, 1);
+                    save(img, 1, before, handle);
                 });
             });
 

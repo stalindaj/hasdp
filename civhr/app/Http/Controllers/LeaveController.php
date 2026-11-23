@@ -577,6 +577,10 @@ class LeaveController extends Controller
     /** The four signature blocks on the printed form, by slot. */
     private const SIGNATURE_SLOTS = ['applicant', 'certifier', 'recommender', 'approver'];
 
+    /** How far a signature may be shrunk or enlarged on the printed form. */
+    public const SIG_SCALE_MIN = 0.5;
+    public const SIG_SCALE_MAX = 3;
+
     /**
      * Upload a signature image for one of the four blocks, straight from the
      * printed form. Unlike an account e-signature this is tied to this one
@@ -639,6 +643,31 @@ class LeaveController extends Controller
         }
 
         return back()->with('success', 'Signature removed.');
+    }
+
+    /**
+     * How big a block's signature prints (dragged on the printed form).
+     * 1 is the block's default size; it grows from the signature line up,
+     * so the ink stays on the line however big it gets.
+     */
+    public function resizeBlockSignature(Request $request, LeaveApplication $application, string $slot)
+    {
+        abort_unless(in_array($slot, self::SIGNATURE_SLOTS, true), 404);
+        abort_unless(
+            LeaveWorkflow::canSignBlock($application, $request->user(), $slot),
+            403,
+            'That signature block is not yours to sign.'
+        );
+
+        $data = $request->validate([
+            'scale' => ['required', 'numeric', 'min:'.self::SIG_SCALE_MIN, 'max:'.self::SIG_SCALE_MAX],
+        ]);
+
+        $sizes = $application->signature_sizes ?? [];
+        $sizes[$slot] = round((float) $data['scale'], 3);
+        $application->update(['signature_sizes' => $sizes]);
+
+        return response()->json(['scale' => $sizes[$slot]]);
     }
 
     /** Serve a block's uploaded signature — it prints on the shared form. */

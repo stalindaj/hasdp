@@ -124,6 +124,8 @@ Route::middleware('auth')->group(function () {
     // (applicant / certifier / recommender / approver) — printed over the name.
     Route::post('/leave/{application}/signature/{slot}', [LeaveController::class, 'storeBlockSignature'])->name('leave.block-signature.store');
     Route::delete('/leave/{application}/signature/{slot}', [LeaveController::class, 'destroyBlockSignature'])->name('leave.block-signature.destroy');
+    // Drag the corner of a signature on the printed form to resize it.
+    Route::patch('/leave/{application}/signature/{slot}/size', [LeaveController::class, 'resizeBlockSignature'])->name('leave.block-signature.size');
     Route::get('/leave/{application}/signature/{slot}', [LeaveController::class, 'blockSignature'])->name('leave.block-signature');
 
     // L&D — employee submits with photo proof; admin approves; files are

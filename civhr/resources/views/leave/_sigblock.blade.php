@@ -87,6 +87,19 @@
         $sigH = max(0, $sigAnchor - $sigGap - $sigTop);
     }
 
+    // The signer may drag the signature bigger or smaller on screen; the
+    // saved scale grows the band from its bottom-centre, so the ink keeps its
+    // place on the line and only spreads up and out.
+    $slot = $sigSlot ?? null;
+    $scale = $slot ? (float) (($app->signature_sizes ?? [])[$slot] ?? 1) : 1.0;
+    $scale = max(\App\Http\Controllers\LeaveController::SIG_SCALE_MIN, min(\App\Http\Controllers\LeaveController::SIG_SCALE_MAX, $scale ?: 1.0));
+    $baseBox = ['left' => $sigLeft, 'top' => $sigTop, 'width' => $sigWidth, 'height' => round($sigH, 2)];
+    $imgW = $sigWidth * $scale;
+    $imgH = $sigH * $scale;
+    $imgLeft = $sigLeft + ($sigWidth - $imgW) / 2;
+    $imgTop = $sigTop + $sigH - $imgH;
+    $resizable = $slot && (($signable ?? [])[$slot] ?? false);
+
     // Rank and branch align with the ENDS OF THE NAME itself — the rank under
     // the name's first letter, the branch under its last — however long the
     // name is. Done by anchoring both to an inline-block wrapped around the
@@ -101,11 +114,15 @@
          so the two read as one. --}}
     <img src="{{ $sig['signature'] }}" alt=""
          onerror="this.style.display='none'"
+         @if ($resizable)
+             class="sigimg" data-slot="{{ $slot }}" data-scale="{{ $scale }}"
+             data-box="{{ json_encode($baseBox) }}"
+         @endif
          style="position:absolute;
-                left:{{ $sigLeft }}pt;
-                top:{{ $sigTop }}pt;
-                width:{{ $sigWidth }}pt;
-                height:{{ round($sigH, 2) }}pt;
+                left:{{ round($imgLeft, 2) }}pt;
+                top:{{ round($imgTop, 2) }}pt;
+                width:{{ round($imgW, 2) }}pt;
+                height:{{ round($imgH, 2) }}pt;
                 border:0;
                 object-fit:contain;
                 object-position:center bottom;
