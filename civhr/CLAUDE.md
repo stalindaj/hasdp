@@ -87,6 +87,9 @@ php artisan migrate:fresh --seed
   (7.A), naming signatories (7.B/C/D) and deciding are `canDecide` (admin-only);
   the applicant owns boxes 1–6 and signs their own 6.D block plus
   the 7.B recommending officer's signature (`canSignBlock`). Nobody certifies or decides their own leave.
+  A leave **cannot be decided until 7.B names a recommending officer** (tests
+  use `TestCase::withRecommender()`). The **7.A certifier's signature is
+  admin-only**: hidden on an employee's printout, and its image routes 403.
 - Follow Laravel/Pint style; match the surrounding code's comment density.
 - **Do not add the Claude `Co-Authored-By` trailer to commits** (project
   preference).

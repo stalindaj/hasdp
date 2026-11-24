@@ -120,6 +120,7 @@ class AdminEmployeeSeparationTest extends TestCase
         $leave = LeaveApplication::firstOrFail();
 
         // …still in employee mode, deciding is refused.
+        $this->withRecommender($leave);
         $this->actingAs($admin)->post(route('leave.decide', $leave), [
             'decision' => 'approved', 'days_with_pay' => 3,
         ])->assertForbidden();
@@ -128,6 +129,7 @@ class AdminEmployeeSeparationTest extends TestCase
         // (Here the same person switches hats — the app allows it, but the two
         //  acts are cleanly separated by mode.)
         $this->actingAs($admin)->post(route('view-mode.toggle'));
+        $this->withRecommender($leave->fresh());
         $this->actingAs($admin)->post(route('leave.decide', $leave->fresh()), [
             'decision' => 'approved', 'days_with_pay' => 3,
         ])->assertRedirect();

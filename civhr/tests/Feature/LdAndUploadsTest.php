@@ -557,6 +557,7 @@ class LdAndUploadsTest extends TestCase
         ]);
         $leave = LeaveApplication::firstOrFail();
 
+        $this->withRecommender($leave);
         $this->actingAs($this->adminUser())->post(route('leave.decide', $leave), [
             'decision' => 'approved', 'days_with_pay' => 2,
         ]);

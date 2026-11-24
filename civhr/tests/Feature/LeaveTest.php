@@ -250,6 +250,7 @@ class LeaveTest extends TestCase
         ])->assertRedirect();
 
         // …then approves; deciding must not wipe what was typed.
+        $this->withRecommender($leave->fresh());
         $this->actingAs($admin)->post(route('leave.decide', $leave->fresh()), [
             'decision'       => 'approved',
             'cert_as_of'     => '2026-06-30',
@@ -289,6 +290,7 @@ class LeaveTest extends TestCase
             'slot' => 'recommender', 'type' => 'military',
             'name' => 'Julie Ann T Pedrosa', 'rank' => '1LT',
         ]);
+        $this->withRecommender($leave->fresh());
         $this->actingAs($admin)->post(route('leave.decide', $leave->fresh()), [
             'decision' => 'approved', 'days_with_pay' => 3,
         ]);
@@ -389,6 +391,7 @@ class LeaveTest extends TestCase
             'name' => 'Pedro D Santos', 'rank' => 'COL', 'office' => 'Acting Director for Personnel',
         ])->assertRedirect();
 
+        $this->withRecommender($leave->fresh());
         $this->actingAs($admin)->post(route('leave.decide', $leave->fresh()), [
             'decision' => 'approved', 'days_with_pay' => 3,
         ])->assertRedirect();
@@ -423,18 +426,27 @@ class LeaveTest extends TestCase
         $this->assertSame('Directorate for Personnel', $user->employee->fresh()->office_department);
     }
 
-    public function test_the_recommender_may_be_left_blank(): void
+    public function test_a_leave_cannot_be_decided_until_7b_names_a_recommending_officer(): void
     {
-        $this->marie();
-        $this->mission();
-
         [, $leave] = $this->fileAsEmployee();
+        $marie = $this->marie();
 
-        $this->actingAs($this->marie())->post(route('leave.decide', $leave), [
-            'decision' => 'approved', 'days_with_pay' => 3,   // 7.B never typed in
+        foreach (['approved', 'disapproved'] as $decision) {
+            $this->actingAs($marie)->post(route('leave.decide', $leave), [
+                'decision' => $decision, 'days_with_pay' => 3, 'disapproval_reason' => 'x',
+            ])->assertSessionHasErrors('decision');
+        }
+        $this->assertNull($leave->fresh()->decision);
+
+        // Once 7.B is filled in, it goes through.
+        $this->actingAs($marie)->patch(route('leave.signatory', $leave), [
+            'slot' => 'recommender', 'type' => 'military',
+            'name' => 'Julie Ann T Pedrosa', 'rank' => '1LT',
         ])->assertRedirect();
-
-        $this->assertNull($leave->fresh()->recommender_sig);
+        $this->actingAs($marie)->post(route('leave.decide', $leave), [
+            'decision' => 'approved', 'days_with_pay' => 3,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('approved', $leave->fresh()->decision);
     }
 
     public function test_disapproval_requires_a_reason(): void
@@ -442,10 +454,12 @@ class LeaveTest extends TestCase
         [, $leave] = $this->fileAsEmployee();
         $marie = $this->marie();
 
+        $this->withRecommender($leave);
         $this->actingAs($marie)->post(route('leave.decide', $leave), [
             'decision' => 'disapproved',
         ])->assertSessionHasErrors('disapproval_reason');
 
+        $this->withRecommender($leave);
         $this->actingAs($marie)->post(route('leave.decide', $leave), [
             'decision'           => 'disapproved',
             'disapproval_reason' => 'Exigency of the service.',
@@ -463,6 +477,7 @@ class LeaveTest extends TestCase
         [, $leave] = $this->fileAsEmployee();
         $employee = $this->userWithRoles(['employee']);
 
+        $this->withRecommender($leave);
         $this->actingAs($employee)->post(route('leave.decide', $leave), [
             'decision' => 'approved',
         ])->assertForbidden();
@@ -485,6 +500,7 @@ class LeaveTest extends TestCase
             ->assertSee('Montejo');
         $this->actingAs($marie)->get(route('leave.print', $leave))->assertOk();
 
+        $this->withRecommender($leave);
         $this->actingAs($marie)->post(route('leave.decide', $leave), [
             'decision' => 'approved', 'days_with_pay' => 3,
         ]);
@@ -505,6 +521,7 @@ class LeaveTest extends TestCase
     {
         [, $leave] = $this->fileAsEmployee();
         $marie = $this->marie();
+        $this->withRecommender($leave);
         $this->actingAs($marie)->post(route('leave.decide', $leave), [
             'decision' => 'approved', 'days_with_pay' => 3,
         ]);

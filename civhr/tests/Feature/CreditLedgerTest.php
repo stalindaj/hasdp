@@ -134,6 +134,7 @@ class CreditLedgerTest extends TestCase
             'date_from' => '2025-07-21', 'date_to' => '2025-07-25',
             'commutation' => 'not_requested',
         ]);
+        $this->withRecommender(LeaveApplication::firstOrFail());
         $this->actingAs($admin)->post(route('leave.decide', LeaveApplication::firstOrFail()), [
             'decision' => 'approved', 'days_with_pay' => 5,
         ]);
@@ -233,6 +234,7 @@ class CreditLedgerTest extends TestCase
         ])->assertRedirect();
 
         $leave = LeaveApplication::firstOrFail();
+        $this->withRecommender($leave);
         $this->actingAs($admin)->post(route('leave.decide', $leave), [
             'decision' => 'approved', 'days_with_pay' => 2,
         ]);
@@ -241,12 +243,14 @@ class CreditLedgerTest extends TestCase
         $this->assertEquals(-0.75, CreditLedger::balances($e)['vl']);
 
         // Re-deciding with different days replaces (not stacks) the deduction.
+        $this->withRecommender($leave->fresh());
         $this->actingAs($admin)->post(route('leave.decide', $leave->fresh()), [
             'decision' => 'approved', 'days_with_pay' => 1,
         ]);
         $this->assertEquals(0.25, CreditLedger::balances($e)['vl']);
 
         // Disapproving refunds it entirely.
+        $this->withRecommender($leave->fresh());
         $this->actingAs($admin)->post(route('leave.decide', $leave->fresh()), [
             'decision' => 'disapproved', 'disapproval_reason' => 'exigency',
         ]);
@@ -270,6 +274,7 @@ class CreditLedgerTest extends TestCase
             'date_to' => '2026-07-22', 'commutation' => 'not_requested',
         ])->assertRedirect();
 
+        $this->withRecommender(LeaveApplication::firstOrFail());
         $this->actingAs($admin)->post(route('leave.decide', LeaveApplication::firstOrFail()), [
             'decision' => 'approved', 'days_with_pay' => 2,
         ]);
@@ -298,6 +303,7 @@ class CreditLedgerTest extends TestCase
             'date_from' => '2026-07-21',
             'date_to' => '2026-07-22', 'commutation' => 'not_requested',
         ]);
+        $this->withRecommender(LeaveApplication::firstOrFail());
         $this->actingAs($admin)->post(route('leave.decide', LeaveApplication::firstOrFail()), [
             'decision' => 'approved', 'days_with_pay' => 2,
         ]);
@@ -386,6 +392,7 @@ class CreditLedgerTest extends TestCase
         ]);
 
         $leave = LeaveApplication::firstOrFail();
+        $this->withRecommender($leave);
         $this->actingAs($marie->fresh())->post(route('leave.decide', $leave), [
             'decision' => 'approved', 'days_with_pay' => 1,
         ]);

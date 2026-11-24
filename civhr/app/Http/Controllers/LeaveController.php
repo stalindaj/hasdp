@@ -327,6 +327,15 @@ class LeaveController extends Controller
 
         abort_unless(LeaveWorkflow::canDecide($application, $user), 403, 'Only an admin can decide a leave application.');
 
+        // The leave goes to the recommending officer (7.B) before it is
+        // decided, so it cannot be approved or disapproved while 7.B is still
+        // blank. Leaves already decided stay editable as they are.
+        if ($application->decision === null && trim((string) ($application->recommender_sig['name'] ?? '')) === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'decision' => 'Fill in the 7.B recommending officer first — a leave cannot be decided without one.',
+            ]);
+        }
+
         $approved = $request->input('decision') === 'approved';
 
         $data = $request->validate([
@@ -675,6 +684,8 @@ class LeaveController extends Controller
     {
         abort_unless(in_array($slot, self::SIGNATURE_SLOTS, true), 404);
         $this->authorizeView($application, $request->user());
+        // The 7.A certifying officer's signature is for admins' eyes only.
+        abort_if($slot === 'certifier' && ! LeaveWorkflow::isAdmin($request->user()), 403);
 
         $path = ($application->signature_uploads ?? [])[$slot] ?? null;
         abort_unless($path && \Illuminate\Support\Facades\Storage::exists($path), 404);

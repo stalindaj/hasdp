@@ -159,11 +159,42 @@ class SignatureTest extends TestCase
         $this->assertStringNotContainsString($sig($mission), $html);
 
         // Approving brings in 7.C/7.D.
+        $this->withRecommender($leave->fresh());
         $this->actingAs($marie)->post(route('leave.decide', $leave->fresh()), [
             'decision' => 'approved', 'days_with_pay' => 3,
         ])->assertRedirect();
         $html = $this->actingAs($marie)->get(route('leave.print', $leave->fresh()))->getContent();
         $this->assertStringContainsString($sig($mission), $html);
+    }
+
+    public function test_the_7a_signature_is_shown_to_admins_only(): void
+    {
+        $marie = $this->marie();
+        $applicant = $this->applicant();
+        $this->actingAs($marie)->post(route('signature.store', $marie), [
+            'signature' => UploadedFile::fake()->image('sig.png'),
+        ]);
+
+        $leave = $this->file($applicant);
+        $this->actingAs($marie)->patch(route('leave.save', $leave))->assertRedirect();   // certifies 7.A
+        $this->actingAs($marie)->post(route('leave.block-signature.store', [$leave, 'certifier']), [
+            'signature' => UploadedFile::fake()->image('form.png'),
+        ]);
+
+        $account = parse_url(route('signature.show', $marie), PHP_URL_PATH);
+        $block = parse_url(route('leave.block-signature', [$leave, 'certifier']), PHP_URL_PATH);
+
+        // The admin sees it on the form and can load both images…
+        $this->assertStringContainsString($block, $this->actingAs($marie)->get(route('leave.print', $leave))->getContent());
+        $this->actingAs($marie)->get(route('leave.block-signature', [$leave, 'certifier']))->assertOk();
+        $this->actingAs($marie)->get(route('signature.show', $marie))->assertOk();
+
+        // …the applicant's copy prints 7.A unsigned, and the images are refused.
+        $html = $this->actingAs($applicant)->get(route('leave.print', $leave))->assertOk()->getContent();
+        $this->assertStringNotContainsString($block, $html);
+        $this->assertStringNotContainsString($account, $html);
+        $this->actingAs($applicant)->get(route('leave.block-signature', [$leave, 'certifier']))->assertForbidden();
+        $this->actingAs($applicant)->get(route('signature.show', $marie))->assertForbidden();
     }
 
     public function test_a_form_prints_normally_when_nobody_has_a_signature(): void

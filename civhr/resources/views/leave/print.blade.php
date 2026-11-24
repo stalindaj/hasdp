@@ -72,6 +72,12 @@
             ? parse_url(route('leave.block-signature', [$app, $slot]), PHP_URL_PATH).'?v='.substr(md5($app->signature_uploads[$slot]), 0, 8)
             : ($signed && $user?->signature_path ? parse_url(route('signature.show', $user), PHP_URL_PATH) : null);
 
+        // The 7.A certifying officer's signature is shown to admins only; an
+        // employee's copy prints that block unsigned.
+        if ($slot === 'certifier' && ! \App\Support\LeaveWorkflow::isAdmin(auth()->user())) {
+            $block['signature'] = null;
+        }
+
         return $block;
     };
 

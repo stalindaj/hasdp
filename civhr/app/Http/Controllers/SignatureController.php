@@ -53,10 +53,20 @@ class SignatureController extends Controller
         return back()->with('success', 'Signature removed.');
     }
 
-    /** Serve the image to any signed-in user — it prints on shared forms. */
+    /**
+     * Serve the image to any signed-in user — it prints on shared forms —
+     * except the HR certifying officer's (7.A), which only they and admins
+     * may see.
+     */
     public function show(Request $request, User $user)
     {
         abort_unless($user->signature_path && Storage::exists($user->signature_path), 404);
+        abort_if(
+            $user->hasRole('hr_officer')
+                && $request->user()->id !== $user->id
+                && ! LeaveWorkflow::isAdmin($request->user()),
+            403
+        );
 
         return response()->file(Storage::path(\App\Support\SignatureImage::servable($user->signature_path)));
     }

@@ -158,6 +158,7 @@ class ApplicantEditsLeaveTest extends TestCase
         $admin = $this->admin();
         $leave = $this->file($applicant);
 
+        $this->withRecommender($leave);
         $this->actingAs($admin)->post(route('leave.decide', $leave), [
             'decision' => 'approved', 'days_with_pay' => 3,
         ])->assertRedirect();
@@ -205,6 +206,7 @@ class ApplicantEditsLeaveTest extends TestCase
         $admin = $this->admin();
         $leave = $this->file($applicant);
 
+        $this->withRecommender($leave);
         $this->actingAs($admin)->post(route('leave.decide', $leave), [
             'decision' => 'approved', 'days_with_pay' => 3,
         ])->assertRedirect();
@@ -237,6 +239,7 @@ class ApplicantEditsLeaveTest extends TestCase
         $admin = $this->admin();
 
         $leave = $this->file($applicant);   // vacation, 3 working days
+        $this->withRecommender($leave);
         $this->actingAs($admin)->post(route('leave.decide', $leave), [
             'decision' => 'approved', 'days_with_pay' => 3,
         ])->assertRedirect();

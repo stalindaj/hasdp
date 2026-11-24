@@ -773,10 +773,12 @@ function CreditSummaryCard({ application, balanceCheck, prefill }) {
 }
 
 /* ── Admin: fill 7.A credits + decide (7.C / 7.D) ─────────────────────── */
-function ProcessForm({ application, prefill, balanceCheck }) {
+function ProcessForm({ application, prefill, balanceCheck, needsRecommender }) {
     const c = application.certification ?? {};
     const d = application.decision ?? {};
     const decided = !!d.at;   // already approved/disapproved once
+    // A leave is decided only after 7.B has a recommending officer.
+    const blocked = !decided && needsRecommender;
 
     // CSC rules: days beyond the available balance are granted without pay —
     // prefill the 7.C split straight from the credit check.
@@ -1098,7 +1100,10 @@ function ProcessForm({ application, prefill, balanceCheck }) {
                             Save draft
                         </SecondaryButton>
                     )}
-                    <PrimaryButton disabled={processing}>
+                    <PrimaryButton
+                        disabled={processing || blocked}
+                        title={blocked ? 'Fill in the 7.B recommending officer first' : undefined}
+                    >
                         {processing
                             ? 'Saving…'
                             : decided
@@ -1108,6 +1113,13 @@ function ProcessForm({ application, prefill, balanceCheck }) {
                                 : 'Disapprove leave'}
                     </PrimaryButton>
                 </div>
+                {blocked && (
+                    <p className="text-right text-sm font-medium text-amber-700">
+                        Fill in the 7.B recommending officer (Signatories card) before
+                        approving or disapproving.
+                    </p>
+                )}
+                <InputError message={errors.decision} className="text-right" />
                 {!decided && (
                     <p className="text-right text-xs text-gray-500">
                         “Save draft” keeps the leave pending; “Approve / Disapprove”
@@ -1301,6 +1313,7 @@ export default function Show({
                             application={a}
                             prefill={creditPrefill}
                             balanceCheck={balanceCheck}
+                            needsRecommender={!signatories?.recommender?.name}
                         />
                     )}
 
