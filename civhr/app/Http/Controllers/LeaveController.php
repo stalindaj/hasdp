@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Holiday;
 use App\Models\LeaveApplication;
+use App\Models\LeaveApplicationAction;
 use App\Models\LeaveType;
 use App\Models\User;
 use App\Support\LeaveCertification;
@@ -172,8 +173,17 @@ class LeaveController extends Controller
         $data['approver_id']    = $approver?->id;
         $data['approver_sig']   = $approver?->signatoryBlock();
 
-        // 7.B starts blank — the admin types the recommending officer
-        // (name/rank/office) while processing.
+        // 7.B starts blank — unless this applicant's signatories were set on
+        // an earlier leave, in which case the new one copies them (Dianne's
+        // recommending officer is always the same; she shouldn't retype him).
+        foreach ($this->rememberedSignatories($user) as $slot => $sig) {
+            $column = self::SIGNATORY_COLUMNS[$slot];
+            $data[$column] = $sig;
+            if ($slot !== 'recommender') {
+                $data[$slot === 'certifier' ? 'hr_officer_id' : 'approver_id'] =
+                    $this->linkedAccount($slot, $sig)?->id;
+            }
+        }
 
         $application = LeaveApplication::create($data);
 
@@ -586,6 +596,18 @@ class LeaveController extends Controller
     /** The four signature blocks on the printed form, by slot. */
     private const SIGNATURE_SLOTS = ['applicant', 'certifier', 'recommender', 'approver'];
 
+    /** The typed signatory blocks: slot => column, and slot => form label. */
+    private const SIGNATORY_COLUMNS = [
+        'certifier'   => 'hr_officer_sig',
+        'recommender' => 'recommender_sig',
+        'approver'    => 'approver_sig',
+    ];
+    private const SIGNATORY_LABELS = [
+        'certifier'   => '7.A',
+        'recommender' => '7.B',
+        'approver'    => '7.C/7.D',
+    ];
+
     /** How far a signature may be shrunk or enlarged on the printed form. */
     public const SIG_SCALE_MIN = 0.5;
     public const SIG_SCALE_MAX = 3;
@@ -818,6 +840,50 @@ class LeaveController extends Controller
                 $sig['branch'] ?? '',
             ]))),
         ];
+    }
+
+    /**
+     * The signatories this applicant's most recent change left on any of
+     * their leaves, per slot — copied onto the next leave they file. Read
+     * from the audit trail ("set 7.B" …), so only blocks someone actually
+     * typed are carried forward, not the role defaults. A slot last cleared
+     * is not carried (7.B starts blank, 7.A / 7.C-D use the defaults).
+     *
+     * @return array<string, array> slot => signature block
+     */
+    private function rememberedSignatories(User $user): array
+    {
+        $out = [];
+        foreach (self::SIGNATORY_LABELS as $slot => $label) {
+            $last = LeaveApplicationAction::where('action', 'set '.$label)
+                ->whereHas('application', fn ($q) => $q->where('user_id', $user->id))
+                ->latest('id')
+                ->first();
+
+            $sig = $last?->application?->{self::SIGNATORY_COLUMNS[$slot]};
+            if ($sig && trim((string) ($sig['name'] ?? '')) !== '') {
+                $out[$slot] = $sig;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The account behind a copied 7.A / 7.C-D block — the role holder — but
+     * only when the block still names them (their surname appears in it). A
+     * stand-in carried forward must never print the role holder's
+     * e-signature over someone else's name.
+     */
+    private function linkedAccount(string $slot, ?array $sig): ?User
+    {
+        $default = $slot === 'certifier' ? $this->defaultCertifier() : $this->defaultApprover();
+        $surname = strtoupper(trim((string) ($default?->employee?->last_name
+            ?: \Illuminate\Support\Str::afterLast((string) $default?->name, ' '))));
+
+        return $default && $surname !== '' && str_contains(strtoupper((string) ($sig['name'] ?? '')), $surname)
+            ? $default
+            : null;
     }
 
     private function firstWithRole(string $role): ?User
