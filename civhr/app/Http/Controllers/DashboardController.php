@@ -258,7 +258,7 @@ class DashboardController extends Controller
 
         $data = $request->validate([
             'mode'   => ['nullable', Rule::in(['adjust', 'set'])],
-            'kind'   => ['required', Rule::in(['vl', 'sl', 'wellness', 'spl'])],
+            'kind'   => ['required', Rule::in(['vl', 'sl', 'fl', 'wellness', 'spl'])],
             'amount' => [Rule::requiredIf(! $set), 'nullable', 'numeric', 'not_in:0', 'min:-999', 'max:999'],
             'target' => [Rule::requiredIf($set), 'nullable', 'numeric', 'min:-999', 'max:999'],
             // A straight overwrite must say why, for accountability.

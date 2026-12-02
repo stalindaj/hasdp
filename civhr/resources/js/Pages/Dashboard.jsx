@@ -471,6 +471,7 @@ function EmployeeDashboard({ year, ldTarget, me }) {
                             {[
                                 ['VL', me.balances.vl],
                                 ['SL', me.balances.sl],
+                                ['Mandatory', me.balances.fl],
                                 ['Wellness', me.balances.wellness],
                                 ['SPL', me.balances.spl],
                             ].map(([k, v]) => (

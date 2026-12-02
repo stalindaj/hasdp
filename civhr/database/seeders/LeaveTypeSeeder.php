@@ -15,14 +15,14 @@ class LeaveTypeSeeder extends Seeder
     public function run(): void
     {
         // [code, name, legal basis, 6.B detail group, credit kind, official?, day basis]
-        // credit kind = which balance an approval deducts (vl/sl/spl/wellness).
+        // credit kind = which balance an approval deducts (vl/sl/fl/spl/wellness).
         // day basis = how 6.C counts the inclusive dates: 'working' skips
         // weekends/holidays; 'calendar' counts every day (maternity is 105
         // CALENDAR days under R.A. 11210).
         // Unofficial types print under "Others:" on the CSC form.
         $types = [
             ['vacation',          'Vacation Leave',                    '(Sec. 51, Rule XVI, Omnibus Rules Implementing E.O. No. 292)',        'vacation', 'vl',       true,  'working'],
-            ['forced',            'Mandatory/Forced Leave',            '(Sec. 25, Rule XVI, Omnibus Rules Implementing E.O. No. 292)',        null,       'vl',       true,  'working'],
+            ['forced',            'Mandatory/Forced Leave',            '(Sec. 25, Rule XVI, Omnibus Rules Implementing E.O. No. 292)',        null,       'fl',       true,  'working'],
             ['sick',              'Sick Leave',                        '(Sec. 43, Rule XVI, Omnibus Rules Implementing E.O. No. 292)',        'sick',     'sl',       true,  'working'],
             ['maternity',         'Maternity Leave',                   '(R.A. No. 11210 / IRR issued by CSC, DOLE and SSS)',                  null,       null,       true,  'calendar'],
             ['paternity',         'Paternity Leave',                   '(R.A. No. 8187 / CSC MC No. 71, s. 1998, as amended)',                null,       null,       true,  'working'],

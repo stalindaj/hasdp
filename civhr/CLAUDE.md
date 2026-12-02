@@ -80,6 +80,9 @@ php artisan migrate:fresh --seed
   read, one `event_key='forfeit-fl-<year>'` row per closed year, recomputed so
   back-recording a leave into a closed year gives the days back). A full year
   therefore carries forward **10 VL and 15 SL**, not 15/15; SL never forfeits.
+  **Mandatory/Forced Leave has its own 5 days a year** (`credit_kind='fl'`,
+  like Wellness 5 and SPL 3, reset each January) — filing it never draws on
+  VL. FL and VL days taken both count toward the year's 5 before forfeiture.
 - **Admin ≠ employee, one hat at a time** (`App\Support\ViewMode`,
   `LeaveWorkflow`): an admin processes others' leave and **cannot file their
   own** — they switch to employee mode (top-bar toggle) first, which drops all

@@ -11,6 +11,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 const KINDS = [
     ['vl', 'VL'],
     ['sl', 'SL'],
+    ['fl', 'Mandatory'],
     ['wellness', 'Wellness'],
     ['spl', 'SPL'],
 ];

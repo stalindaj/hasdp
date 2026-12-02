@@ -922,7 +922,7 @@ class LeaveController extends Controller
         $withPay = round(max(0, min($available, $days)), 2);
 
         return [
-            'kind'        => strtoupper($kind),
+            'kind'        => $kind === 'fl' ? 'Mandatory' : strtoupper($kind),
             'type'        => $a->leaveType->name,
             'days'        => $days,
             'balance'     => $available,

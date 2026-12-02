@@ -42,6 +42,7 @@ class BalanceController extends Controller
             'totals' => [
                 'vl'       => round($rows->sum('vl'), 2),
                 'sl'       => round($rows->sum('sl'), 2),
+                'fl'       => round($rows->sum('fl'), 2),
                 'wellness' => round($rows->sum('wellness'), 2),
                 'spl'      => round($rows->sum('spl'), 2),
             ],
@@ -52,7 +53,7 @@ class BalanceController extends Controller
     public function update(Request $request, Employee $employee)
     {
         $data = $request->validate([
-            'kind'   => ['required', Rule::in(['vl', 'sl', 'wellness', 'spl'])],
+            'kind'   => ['required', Rule::in(['vl', 'sl', 'fl', 'wellness', 'spl'])],
             'value'  => ['required', 'numeric', 'min:-999', 'max:999'],
             'note'   => ['nullable', 'string', 'max:255'],
         ]);

@@ -706,6 +706,7 @@ function CreditSummaryCard({ application, balanceCheck, prefill }) {
                         <tr className="text-xs uppercase tracking-wide text-slate-400">
                             <th className="pb-1">VL</th>
                             <th className="pb-1">SL</th>
+                            <th className="pb-1">Mandatory</th>
                             <th className="pb-1">Wellness</th>
                             <th className="pb-1">SPL</th>
                         </tr>
@@ -714,6 +715,7 @@ function CreditSummaryCard({ application, balanceCheck, prefill }) {
                         <tr className="text-base font-semibold text-slate-900">
                             <td>{balanceCheck.balances.vl}</td>
                             <td>{balanceCheck.balances.sl}</td>
+                            <td>{balanceCheck.balances.fl}</td>
                             <td>{balanceCheck.balances.wellness}</td>
                             <td>{balanceCheck.balances.spl}</td>
                         </tr>
@@ -847,6 +849,7 @@ function ProcessForm({ application, prefill, balanceCheck, needsRecommender }) {
                                 <tr className="text-xs uppercase tracking-wide text-slate-400">
                                     <th className="pb-1">VL</th>
                                     <th className="pb-1">SL</th>
+                                    <th className="pb-1">Mandatory</th>
                                     <th className="pb-1">Wellness</th>
                                     <th className="pb-1">SPL</th>
                                 </tr>
@@ -855,6 +858,7 @@ function ProcessForm({ application, prefill, balanceCheck, needsRecommender }) {
                                 <tr className="text-base font-semibold text-slate-900">
                                     <td>{balanceCheck.balances.vl}</td>
                                     <td>{balanceCheck.balances.sl}</td>
+                                    <td>{balanceCheck.balances.fl}</td>
                                     <td>{balanceCheck.balances.wellness}</td>
                                     <td>{balanceCheck.balances.spl}</td>
                                 </tr>

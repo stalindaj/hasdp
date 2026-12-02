@@ -21,9 +21,10 @@ use Illuminate\Support\Carbon;
  * closes, and each row is dated the last day of its month. No cron needed —
  * important on shell-less shared hosting.
  *
- * Wellness Leave (5/yr) and Special Privilege Leave (3/yr) are annual
- * entitlements that reset each year: remaining = entitlement + this year's
- * adjustments − this year's approved days.
+ * Mandatory/Forced Leave (5/yr), Wellness Leave (5/yr) and Special
+ * Privilege Leave (3/yr) are annual entitlements that reset each year:
+ * remaining = entitlement + this year's adjustments − this year's approved
+ * days. Filing a Mandatory/Forced Leave uses its own 5 days, not VL.
  *
  * At the turn of each year the unused part of the 5 mandatory/forced VL days
  * is forfeited, so a full year carries forward 10 VL and 15 SL rather than
@@ -145,7 +146,7 @@ class CreditLedger
                 continue;
             }
 
-            $forfeit = round(max(0, min($required, $earned) - self::approvedDaysInYear($employee, 'vl', (int) $year)), 2);
+            $forfeit = round(max(0, min($required, $earned) - self::mandatoryDaysUsed($employee, (int) $year)), 2);
             $key = self::FORFEIT_KEY.$year;
             $match = ['employee_id' => $employee->id, 'event_key' => $key];
 
@@ -180,6 +181,13 @@ class CreditLedger
         return [
             'vl' => round((float) ($sums['vl'] ?? 0), 2),
             'sl' => round((float) ($sums['sl'] ?? 0), 2),
+            // Mandatory/Forced Leave: its own 5 days a year, not drawn from VL.
+            'fl' => round(
+                (float) config('agency.forced_days')
+                + self::adjustmentsThisYear($employee, 'fl')
+                - self::approvedDaysInYear($employee, 'fl', $year),
+                2
+            ),
             'wellness' => round(
                 (float) config('agency.wellness_days')
                 + self::adjustmentsThisYear($employee, 'wellness')
@@ -250,15 +258,14 @@ class CreditLedger
     }
 
     /**
-     * Mandatory/Forced Leave compliance (CSC Sec. 25, Rule XVI): 5 VL days
-     * must be used within the year; any VL availment counts toward them.
-     * Unused days are forfeited at year-end — the admin applies that as an
-     * adjustment (kept manual because exigency cancellations are exempt).
+     * Mandatory/Forced Leave compliance (CSC Sec. 25, Rule XVI): 5 days must
+     * be used within the year; a Mandatory/Forced Leave or any VL availment
+     * counts toward them. Unused days are forfeited from VL at year-end.
      */
     public static function forcedLeaveStatus(Employee $employee): array
     {
         $required = (float) config('agency.forced_days');
-        $used = self::approvedDaysInYear($employee, 'vl', now()->year);
+        $used = self::mandatoryDaysUsed($employee, now()->year);
 
         return [
             'required'  => $required,
@@ -290,6 +297,13 @@ class CreditLedger
             ->whereNull('leave_application_id')
             ->whereYear('created_at', now()->year)
             ->sum('amount');
+    }
+
+    /** Days counting toward the year's 5 mandatory days: FL taken plus VL taken. */
+    private static function mandatoryDaysUsed(Employee $employee, int $year): float
+    {
+        return self::approvedDaysInYear($employee, 'fl', $year)
+            + self::approvedDaysInYear($employee, 'vl', $year);
     }
 
     private static function approvedDaysInYear(Employee $employee, string $kind, int $year): float

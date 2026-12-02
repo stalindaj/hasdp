@@ -12,6 +12,7 @@ import { useState } from 'react';
 const KINDS = [
     ['vl', 'Vacation Leave'],
     ['sl', 'Sick Leave'],
+    ['fl', 'Mandatory/Forced Leave'],
     ['wellness', 'Wellness Leave'],
     ['spl', 'Special Privilege'],
 ];

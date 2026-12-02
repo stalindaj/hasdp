@@ -284,6 +284,70 @@ class CreditLedgerTest extends TestCase
         $this->assertEquals(1.25, $balances['vl']);        // VL untouched
     }
 
+    public function test_mandatory_leave_uses_its_own_5_days_not_vl(): void
+    {
+        $e = $this->employee(['credits_accrual_start' => '2026-01-01']);
+        $applicant = User::factory()->create(['employee_id' => $e->id]);
+        $applicant->roles()->sync(Role::where('name', 'employee')->pluck('id'));
+
+        $before = CreditLedger::balances($e);
+        $this->assertEquals(5.0, $before['fl']);   // a fresh 5 every year
+
+        $this->actingAs($applicant)->post(route('leave.store'), [
+            'leave_type_id' => LeaveType::where('code', 'forced')->value('id'),
+            'office_department' => 'DP', 'applicant_last_name' => 'Bercades',
+            'applicant_first_name' => 'Justin', 'date_filing' => now()->toDateString(),
+            'position' => 'Clerk',
+            // Mon–Wed Jul 20–22, 2026 → 3 working days.
+            'date_from' => '2026-07-20', 'date_to' => '2026-07-22',
+            'commutation' => 'not_requested',
+        ])->assertRedirect();
+        $leave = LeaveApplication::firstOrFail();
+
+        // The approval screen checks it against the mandatory balance.
+        $this->actingAs($this->admin())->get(route('leave.show', $leave))
+            ->assertInertia(fn ($page) => $page->where('balanceCheck.kind', 'Mandatory'));
+
+        $this->withRecommender($leave);
+        $this->actingAs($this->admin())->post(route('leave.decide', $leave), [
+            'decision' => 'approved', 'days_with_pay' => 3,
+        ])->assertSessionHasNoErrors();
+
+        $after = CreditLedger::balances($e->fresh());
+        $this->assertEquals(2.0, $after['fl']);            // 5 − 3
+        $this->assertEquals($before['vl'], $after['vl']);  // VL untouched
+        // And it still counts toward the year's 5 mandatory days.
+        $this->assertEquals(3.0, CreditLedger::forcedLeaveStatus($e->fresh())['used']);
+
+        // Next year the mandatory days are back to 5.
+        Carbon::setTestNow('2027-01-15');
+        $this->assertEquals(5.0, CreditLedger::balances($e->fresh())['fl']);
+    }
+
+    public function test_mandatory_leave_taken_in_a_closed_year_is_not_forfeited_again(): void
+    {
+        $e = $this->employee(['credits_accrual_start' => '2025-01-01']);
+        $applicant = User::factory()->create(['employee_id' => $e->id]);
+        $applicant->roles()->sync(Role::where('name', 'employee')->pluck('id'));
+
+        $this->actingAs($applicant)->post(route('leave.store'), [
+            'leave_type_id' => LeaveType::where('code', 'forced')->value('id'),
+            'office_department' => 'DP', 'applicant_last_name' => 'Bercades',
+            'applicant_first_name' => 'Justin', 'date_filing' => '2025-07-03',
+            'position' => 'Clerk',
+            'date_from' => '2025-07-21', 'date_to' => '2025-07-25',   // 5 working days
+            'commutation' => 'not_requested',
+        ]);
+        $this->withRecommender(LeaveApplication::firstOrFail());
+        $this->actingAs($this->admin())->post(route('leave.decide', LeaveApplication::firstOrFail()), [
+            'decision' => 'approved', 'days_with_pay' => 5,
+        ]);
+
+        // The 5 mandatory days were taken, so 2025 keeps its full 15 VL.
+        $this->assertEquals(15 + 7 * 1.25, CreditLedger::balances($e->fresh())['vl']);
+        $this->assertEquals(0, $e->creditEntries()->where('event_key', 'forfeit-fl-2025')->count());
+    }
+
     public function test_forced_leave_usage_is_tracked_and_vl_counts_toward_it(): void
     {
         $e = $this->employee(['credits_accrual_start' => now()->startOfMonth()]);
