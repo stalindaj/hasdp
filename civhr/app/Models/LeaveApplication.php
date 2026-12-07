@@ -23,6 +23,7 @@ class LeaveApplication extends Model
         'approver_sig'     => 'array',
         'signature_uploads' => 'array',
         'signature_sizes'  => 'array',
+        'signatures_hidden' => 'array',
         'working_days'     => 'decimal:2',
         'days_with_pay'    => 'decimal:2',
         'days_without_pay' => 'decimal:2',

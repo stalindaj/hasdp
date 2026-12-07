@@ -648,15 +648,24 @@ class LeaveController extends Controller
             $request->file('signature'),
             "leave-signatures/{$application->id}"
         );
-        $application->update(['signature_uploads' => $uploads]);
+        $application->update([
+            'signature_uploads' => $uploads,
+            // A fresh signature brings a removed block back.
+            'signatures_hidden' => array_values(array_diff($application->signatures_hidden ?? [], [$slot])),
+        ]);
 
-        $label = ['applicant' => '6.D', 'certifier' => '7.A', 'recommender' => '7.B', 'approver' => '7.C/7.D'][$slot];
+        $label =['applicant' => '6.D', 'certifier' => '7.A', 'recommender' => '7.B', 'approver' => '7.C/7.D'][$slot];
         LeaveWorkflow::log($application, $request->user(), "signed {$label}", null, null);
 
         return back()->with('success', "Signature added to {$label}. It prints over the name on CS Form No. 6.");
     }
 
-    /** Remove the uploaded signature from one block. */
+    /**
+     * Remove the signature from one block of this form. Deletes any image
+     * uploaded onto it and also hides the signatory's account e-signature
+     * here, so the block prints blank. Other forms are untouched; uploading
+     * onto the block again brings a signature back.
+     */
     public function destroyBlockSignature(Request $request, LeaveApplication $application, string $slot)
     {
         abort_unless(in_array($slot, self::SIGNATURE_SLOTS, true), 404);
@@ -670,8 +679,14 @@ class LeaveController extends Controller
         if (! empty($uploads[$slot])) {
             \Illuminate\Support\Facades\Storage::delete($uploads[$slot]);
             unset($uploads[$slot]);
-            $application->update(['signature_uploads' => $uploads]);
         }
+
+        $hidden = $application->signatures_hidden ?? [];
+        if (! in_array($slot, $hidden, true)) {
+            $hidden[] = $slot;
+        }
+
+        $application->update(['signature_uploads' => $uploads, 'signatures_hidden' => $hidden]);
 
         return back()->with('success', 'Signature removed.');
     }

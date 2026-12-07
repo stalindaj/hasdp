@@ -51,7 +51,10 @@
      * whether that block's act has actually happened — a signature must never
      * print on a step nobody has taken yet.
      */
-    $sigOf = function (?array $sig, $user, bool $signed = false, ?string $slot = null) use ($app) {
+    // Which blocks actually show a signature — they get the ✕ remove button.
+    $sigShown = [];
+
+    $sigOf = function (?array $sig, $user, bool $signed = false, ?string $slot = null) use ($app, &$sigShown) {
         $block = $sig ?: [
             'rank'        => '',
             'name'        => strtoupper((string) ($user?->name ?? '')),
@@ -76,6 +79,16 @@
         // employee's copy prints that block unsigned.
         if ($slot === 'certifier' && ! \App\Support\LeaveWorkflow::isAdmin(auth()->user())) {
             $block['signature'] = null;
+        }
+
+        // Removed from this form with the ✕: prints blank, account
+        // e-signature included, until a signature is uploaded here again.
+        if ($slot && in_array($slot, $app->signatures_hidden ?? [], true)) {
+            $block['signature'] = null;
+        }
+
+        if ($slot) {
+            $sigShown[$slot] = ! empty($block['signature']);
         }
 
         return $block;
@@ -730,7 +743,7 @@
             <button type="button" class="sigup"
                     style="left:{{ $b['left'] }}pt; top:{{ $b['top'] }}pt;"
                     onclick="pickSig('{{ $b['slot'] }}')">{{ $has ? '✎ Replace signature' : '✎ Upload signature' }}</button>
-            @if ($has)
+            @if ($sigShown[$b['slot']] ?? false)
                 <button type="button" class="sigup rm"
                         style="left:{{ $b['left'] - 12 }}pt; top:{{ $b['top'] }}pt;"
                         title="Remove signature"

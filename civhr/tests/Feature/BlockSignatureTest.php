@@ -265,6 +265,66 @@ class BlockSignatureTest extends TestCase
         $this->assertArrayNotHasKey('certifier', $leave->fresh()->signature_uploads ?? []);
     }
 
+    public function test_an_account_signature_can_be_removed_from_one_form_only(): void
+    {
+        $applicant = $this->applicant();
+        $applicant->update(['signature_path' => 'signatures/'.$applicant->id.'/sig.png']);
+        $leave = $this->file($applicant);
+        $accountSig = parse_url(route('signature.show', $applicant), PHP_URL_PATH);
+
+        // The account e-signature prints on 6.D, and the ✕ is offered for it
+        // even though nothing was uploaded onto this form.
+        $this->actingAs($applicant)->get(route('leave.print', $leave))
+            ->assertOk()
+            ->assertSee($accountSig, false)
+            ->assertSee('title="Remove signature"', false);
+
+        $this->actingAs($applicant)
+            ->delete(route('leave.block-signature.destroy', [$leave, 'applicant']))
+            ->assertRedirect();
+
+        // Gone from this form, and no ✕ left to press…
+        $this->actingAs($applicant)->get(route('leave.print', $leave))
+            ->assertOk()
+            ->assertDontSee($accountSig, false)
+            ->assertDontSee('title="Remove signature"', false);
+
+        // …but still on the account, so a second leave prints it as before.
+        $this->assertNotNull($applicant->fresh()->signature_path);
+        $this->actingAs($applicant)->post(route('leave.store'), [
+            'leave_type_id' => LeaveType::where('code', 'vacation')->value('id'),
+            'office_department' => 'DP', 'applicant_last_name' => 'Bercades',
+            'applicant_first_name' => 'Justin', 'date_filing' => '2026-07-03',
+            'position' => 'Clerk', 'detail_vacation' => 'within_philippines',
+            'date_from' => '2026-08-03', 'date_to' => '2026-08-04',
+            'commutation' => 'not_requested',
+        ])->assertRedirect();
+        $other = LeaveApplication::whereKeyNot($leave->id)->firstOrFail();
+        $this->actingAs($applicant)->get(route('leave.print', $other))
+            ->assertOk()
+            ->assertSee($accountSig, false);
+    }
+
+    public function test_uploading_after_removing_brings_the_block_back(): void
+    {
+        $applicant = $this->applicant();
+        $leave = $this->file($applicant);
+
+        $this->actingAs($applicant)
+            ->delete(route('leave.block-signature.destroy', [$leave, 'applicant']));
+        $this->assertSame(['applicant'], $leave->fresh()->signatures_hidden);
+
+        $this->actingAs($applicant)->post(
+            route('leave.block-signature.store', [$leave, 'applicant']),
+            ['signature' => UploadedFile::fake()->image('sig.png')]
+        );
+
+        $this->assertSame([], $leave->fresh()->signatures_hidden);
+        $this->actingAs($applicant)->get(route('leave.print', $leave))
+            ->assertOk()
+            ->assertSee(parse_url(route('leave.block-signature', [$leave, 'applicant']), PHP_URL_PATH), false);
+    }
+
     public function test_an_admin_may_sign_any_block_too(): void
     {
         $leave = $this->file($this->applicant());

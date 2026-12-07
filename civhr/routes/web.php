@@ -29,16 +29,31 @@ Route::get('/setup/{token}', function (string $token) {
     $expected = (string) config('app.setup_token');
     abort_unless($expected !== '' && hash_equals($expected, $token), 404);
 
-    Artisan::call('migrate', ['--force' => true]);
-    $migrate = Artisan::output();
-    Artisan::call('db:seed', ['--force' => true]);
-    $seed = Artisan::output();
+    // Each step reports its own failure in plain text, so a problem on the
+    // shell-less host shows here instead of as a bare "500 Server Error".
+    // (Only someone holding the token ever sees this page.)
+    $run = function (string $command): array {
+        try {
+            Artisan::call($command, ['--force' => true]);
 
-    return response(
-        "== migrate ==\n{$migrate}\n== db:seed ==\n{$seed}\n".
-        "DONE. Now remove SETUP_TOKEN from .env (set it blank) to disable this page.",
-        200
-    )->header('Content-Type', 'text/plain');
+            return [true, Artisan::output()];
+        } catch (\Throwable $e) {
+            return [false, Artisan::output()."\nFAILED: ".get_class($e).': '.$e->getMessage().
+                "\n  at ".$e->getFile().':'.$e->getLine()];
+        }
+    };
+
+    [$ok, $out] = $run('migrate');
+    $body = "== migrate ==\n{$out}\n";
+    if ($ok) {
+        [$ok, $out] = $run('db:seed');
+        $body .= "== db:seed ==\n{$out}\n";
+    }
+    $body .= $ok
+        ? 'DONE. Now remove SETUP_TOKEN from .env (set it blank) to disable this page.'
+        : 'NOT DONE: fix the error above, then open this page again (it is safe to re-run).';
+
+    return response($body, $ok ? 200 : 500)->header('Content-Type', 'text/plain');
 });
 
 Route::get('/', function () {

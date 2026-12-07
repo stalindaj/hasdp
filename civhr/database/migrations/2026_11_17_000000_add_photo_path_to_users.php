@@ -9,6 +9,10 @@ return new class extends Migration
     /** A profile picture for the dashboard's welcome circle. */
     public function up(): void
     {
+        if (Schema::hasColumn('users', 'photo_path')) {
+            return;
+        }
+
         Schema::table('users', function (Blueprint $table) {
             $table->string('photo_path')->nullable()->after('signature_path');
         });
