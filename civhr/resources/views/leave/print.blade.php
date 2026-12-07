@@ -891,7 +891,12 @@
                 fetch(base + '/' + s, {
                     method: 'DELETE',
                     headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' },
-                }).then(function (r) { if (r.ok || r.redirected) location.reload(); });
+                }).then(function (r) {
+                    if (r.ok || r.redirected) return location.reload();
+                    alert('Could not remove the signature (error ' + r.status + '). Reload the page and try again.');
+                }).catch(function () {
+                    alert('Could not reach the server to remove the signature. Check your connection and try again.');
+                });
             };
         })();
     </script>

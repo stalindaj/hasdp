@@ -86,8 +86,12 @@ class RosterSeeder extends Seeder
                 'ape_date_completed' => $apeDone,
             ], $extra))->save();
 
-            // Only set the temp password when first creating the account.
-            $user = User::firstOrNew(['email' => $email]);
+            // Find the existing account however it has been edited since (an
+            // admin may have changed its email), so a re-run never tries to
+            // create a second one. Only a new account gets the temp password.
+            $user = User::where('employee_id', $employee->id)->first()
+                ?? User::where('username', $empNo)->first()
+                ?? User::firstOrNew(['email' => $email]);
             $user->name              = trim("$first $last");
             $user->username          = $empNo;
             $user->employee_id       = $employee->id;
